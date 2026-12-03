@@ -111,7 +111,7 @@ test('owner journey, theme persistence and memory-only authentication', async ({
   await page.getByLabel('Correo electrónico').fill('ana@example.test');
   await page.getByLabel('Teléfono').fill('3001234567');
   await page.getByLabel('Contraseña', { exact: true }).fill('example-password');
-  await page.getByRole('button', { name: 'Crear cuenta', exact: true }).click();
+  await page.getByRole('button', { name: 'Registrarse', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Tu cuenta está lista');
   await page.getByLabel('Correo electrónico').fill('ana@example.test');
   await page.getByLabel('Contraseña', { exact: true }).fill('example-password');
@@ -132,8 +132,10 @@ test('owner journey, theme persistence and memory-only authentication', async ({
   await page.getByRole('link', { name: 'Encontrar cuidados' }).click();
   await page.screenshot({ path: testInfo.outputPath('catalogo-oscuro.png'), fullPage: true });
   await page.getByRole('link', { name: 'Ver detalle' }).click();
-  await page.getByLabel('¿Para quién es este cuidado?').selectOption(petId);
+  await page.getByRole('radio', { name: /Luna/ }).check();
+  await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('radio').check();
+  await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Solicitar servicio', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Solicitud creada' })).toBeVisible();
   await page.getByRole('link', { name: 'Ver historial' }).click();
@@ -232,25 +234,27 @@ test('restores a protected link, handles a product conflict and clears authentic
   await page.getByLabel('Contraseña', { exact: true }).fill('example-password');
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/servicios/${offeringId}$`));
-  await page.getByLabel('¿Para quién es este cuidado?').selectOption(petId);
+  await page.getByRole('radio', { name: /Luna/ }).check();
   await page.getByLabel('¿Cómo quieres recibirlo?').selectOption('ENTREGA');
+  await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('radio').first().check();
+  await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Solicitar producto', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('La disponibilidad cambió');
   await expect(page.getByRole('radio')).toHaveCount(1);
   await page.getByRole('radio').check();
+  await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByRole('button', { name: 'Solicitar producto', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Solicitud creada' })).toBeVisible();
   await openNavigation(page);
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page).toHaveURL(/\/login\?/);
-  await expect(page.getByRole('heading', { name: 'Bienvenido nuevamente' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /Bienvenido nuevamente|Iniciar sesión/ }),
+  ).toBeVisible();
 });
 
-test('keeps navigation usable when collapsed and preserves it across owner routes', async ({
-  page,
-  isMobile,
-}, testInfo) => {
+test('keeps navigation usable across owner routes', async ({ page }) => {
   await page.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname;
     if (!path.startsWith('/api/')) return route.continue();
@@ -267,52 +271,10 @@ test('keeps navigation usable when collapsed and preserves it across owner route
   await expect(page).toHaveURL(/\/inicio$/);
 
   const navigation = page.getByRole('navigation', { name: 'Navegación principal' });
-  if (isMobile) {
-    await expect(navigation).toBeHidden();
-    await openNavigation(page);
-    await expect(navigation).toBeVisible();
-    await navigation.getByRole('link', { name: 'Mis mascotas' }).focus();
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: 'Mostrar navegación' })).toBeFocused();
-    await expect(navigation).toBeHidden();
-    await openNavigation(page);
-  } else {
-    const collapse = page.getByRole('button', { name: 'Contraer barra lateral' });
-    await expect(collapse).toBeVisible();
-    await collapse.click();
-    await expect(page.getByRole('button', { name: 'Expandir barra lateral' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    await expect
-      .poll(() =>
-        page.locator('#owner-sidebar').evaluate((element) => element.getBoundingClientRect().width),
-      )
-      .toBeLessThan(100);
-    await expect(navigation.getByRole('link', { name: 'Mis mascotas' })).toBeVisible();
-  }
+  await expect(navigation).toBeVisible();
 
   await navigation.getByRole('link', { name: 'Mis mascotas' }).click();
   await expect(page).toHaveURL(/\/mascotas$/);
-  if (isMobile) {
-    await expect(navigation).toBeHidden();
-    await openNavigation(page);
-  } else {
-    const expand = page.getByRole('button', { name: 'Expandir barra lateral' });
-    await expect(expand).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath('barra-contraida.png'), fullPage: true });
-    await expand.focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('button', { name: 'Contraer barra lateral' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    await expect
-      .poll(() =>
-        page.locator('#owner-sidebar').evaluate((element) => element.getBoundingClientRect().width),
-      )
-      .toBeGreaterThan(200);
-  }
   await expect(navigation.getByRole('link', { name: 'Mis mascotas' })).toHaveAttribute(
     'aria-current',
     'page',

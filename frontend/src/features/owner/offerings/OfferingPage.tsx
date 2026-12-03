@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { z } from 'zod';
+import { useState } from 'react';
 import { useOwnerId } from '../../../app/useOwnerId';
 import { api } from '../../../shared/api/client';
 import type { components } from '../../../shared/api/generated';
@@ -31,12 +32,18 @@ function RequestForm({
   offeringId,
   product,
   price,
+  offeringName,
+  providerName,
 }: {
   ownerId: string;
   offeringId: string;
   product: boolean;
   price: number;
+  offeringName: string;
+  providerName: string;
 }) {
+  const [step, setStep] = useState(0);
+  const [date, setDate] = useState('');
   const pets = useQuery(petsQuery(ownerId));
   const slots = useQuery({
     ...slotsQuery(ownerId, offeringId),
@@ -50,10 +57,17 @@ function RequestForm({
     register,
     handleSubmit,
     setError,
+    setValue,
+    trigger,
+    control,
     formState: { errors },
   } = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: { petId: '', slotId: '', ...(product ? { purchaseType: 'RETIRO' } : {}) },
+  });
+  const [petId, slotId, purchaseType] = useWatch({
+    control,
+    name: ['petId', 'slotId', 'purchaseType'],
   });
   const mutation = useMutation({
     mutationFn: (body: components['schemas']['CreateServiceRequestRequest']) =>
@@ -65,6 +79,9 @@ function RequestForm({
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) {
+        setStep(1);
+        setValue('slotId', '');
+        void slots.refetch();
         void client.invalidateQueries({ queryKey: ownerKeys.offerings(ownerId) });
         void client.invalidateQueries({ queryKey: ownerKeys.requests(ownerId) });
       }
@@ -97,99 +114,208 @@ function RequestForm({
         Vuelve más adelante para encontrar un horario para tu mascota.
       </EmptyState>
     );
+  const selectedPet = pets.data.find((pet) => pet.id === petId);
+  const selectedSlot = available.find((slot) => slot.id === slotId);
+  const dates = [...new Set(available.map((slot) => slot.date))].sort();
+  const selectedDate = date || dates[0];
   return (
     <form
       className={ui.form}
       noValidate
-      onSubmit={handleSubmit((values) => {
-        if (
-          !available.some(
-            (slot) => slot.id === values.slotId && isFutureSlot(slot.date, slot.startTime),
-          )
-        ) {
-          setError('slotId', { message: 'Esa franja ya no está disponible. Selecciona otra.' });
-          void slots.refetch();
+      onSubmit={(event) => {
+        if (step !== 2) {
+          event.preventDefault();
           return;
         }
-        const body: components['schemas']['CreateServiceRequestRequest'] = {
-          petId: values.petId,
-          slotId: values.slotId,
-          ...(product && values.purchaseType ? { purchaseType: values.purchaseType } : {}),
-        };
-        mutation.mutate(body);
-      })}
+        void handleSubmit((values) => {
+          if (
+            !available.some(
+              (slot) => slot.id === values.slotId && isFutureSlot(slot.date, slot.startTime),
+            )
+          ) {
+            setError('slotId', { message: 'Esa franja ya no está disponible. Selecciona otra.' });
+            void slots.refetch();
+            return;
+          }
+          const body: components['schemas']['CreateServiceRequestRequest'] = {
+            petId: values.petId,
+            slotId: values.slotId,
+            ...(product && values.purchaseType ? { purchaseType: values.purchaseType } : {}),
+          };
+          mutation.mutate(body);
+        })(event);
+      }}
     >
+      <ol className={styles.steps} aria-label="Pasos de la solicitud">
+        {['Mascota', 'Fecha y hora', 'Resumen'].map((label, index) => (
+          <li key={label} aria-current={step === index ? 'step' : undefined}>
+            <span>{index < step ? '✓' : index + 1}</span>
+            {label}
+          </li>
+        ))}
+      </ol>
       {mutation.isError && <Notice>{mutation.error.message}</Notice>}
-      <Field id="request-pet" label="¿Para quién es este cuidado?" error={errors.petId?.message}>
-        <select
-          id="request-pet"
-          aria-invalid={!!errors.petId}
-          aria-describedby={errors.petId ? 'request-pet-error' : undefined}
-          {...register('petId')}
-        >
-          <option value="">Selecciona tu mascota</option>
-          {pets.data.map((pet) => (
-            <option key={pet.id} value={pet.id}>
-              {pet.name}
-            </option>
-          ))}
-        </select>
-      </Field>
-      {product && (
-        <Field
-          id="request-purchase"
-          label="¿Cómo quieres recibirlo?"
-          error={errors.purchaseType?.message}
-        >
-          <select id="request-purchase" {...register('purchaseType')}>
-            <option value="RETIRO">Retiro con el proveedor</option>
-            <option value="ENTREGA">Entrega</option>
-          </select>
-        </Field>
+      {step === 0 && (
+        <>
+          <fieldset aria-describedby={errors.petId ? 'request-pet-error' : undefined}>
+            <legend>¿A quién vamos a cuidar?</legend>
+            <p className={ui.muted}>Selecciona una mascota para este cuidado.</p>
+            <div className={styles.petChoices}>
+              {pets.data.map((pet) => (
+                <label key={pet.id} className={styles.petChoice}>
+                  <input type="radio" value={pet.id} {...register('petId')} />
+                  <span>
+                    <Icon name="paw" size={30} />
+                    <strong>{pet.name}</strong>
+                    <small>
+                      {pet.age} {pet.age === 1 ? 'año' : 'años'}
+                    </small>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {errors.petId && (
+              <p id="request-pet-error" className={ui.fieldError}>
+                {errors.petId.message}
+              </p>
+            )}
+          </fieldset>
+          <Link to="/mascotas?nueva=1">Agregar otra mascota</Link>
+          {product && (
+            <Field
+              id="request-purchase"
+              label="¿Cómo quieres recibirlo?"
+              error={errors.purchaseType?.message}
+            >
+              <select id="request-purchase" {...register('purchaseType')}>
+                <option value="RETIRO">Retiro con el proveedor</option>
+                <option value="ENTREGA">Entrega</option>
+              </select>
+            </Field>
+          )}
+          <Button
+            type="button"
+            onClick={() =>
+              void trigger(product ? ['petId', 'purchaseType'] : ['petId']).then((valid) => {
+                if (valid) setStep(1);
+              })
+            }
+          >
+            Continuar
+          </Button>
+        </>
       )}
-      <fieldset aria-describedby={errors.slotId ? 'request-slot-error' : 'slot-timezone'}>
-        <legend>{product ? 'Horario de retiro o entrega' : 'Elige una franja'}</legend>
-        <p id="slot-timezone" className={ui.muted}>
-          Todos los horarios corresponden a Bogotá.
-        </p>
-        <div className={styles.slots}>
-          {available.map((slot) => (
-            <label key={slot.id} className={styles.slot}>
-              <input
-                type="radio"
-                value={slot.id}
-                aria-invalid={!!errors.slotId}
-                {...register('slotId')}
-              />
-              <span>
-                <strong>{slotDate(slot.date)}</strong>
-                <small>
-                  {time(slot.startTime)}–{time(slot.endTime)}
-                </small>
-              </span>
-            </label>
-          ))}
-        </div>
-        {errors.slotId && (
-          <p id="request-slot-error" className={ui.fieldError}>
-            {errors.slotId.message}
-          </p>
-        )}
-      </fieldset>
-      <div className={styles.summary}>
-        <div className={ui.spread}>
-          <span>Total</span>
-          <strong className={ui.price}>{money(price)}</strong>
-        </div>
-        <p>La solicitud quedará pendiente de respuesta del proveedor.</p>
-      </div>
-      <Button full disabled={mutation.isPending}>
-        {mutation.isPending
-          ? 'Enviando solicitud…'
-          : product
-            ? 'Solicitar producto'
-            : 'Solicitar servicio'}
-      </Button>
+      {step === 1 && (
+        <>
+          <Field id="request-date" label="Elige una fecha">
+            <input
+              id="request-date"
+              type="date"
+              value={selectedDate}
+              min={dates[0]}
+              max={dates[dates.length - 1]}
+              onChange={(event) => {
+                setDate(event.target.value);
+                setValue('slotId', '');
+              }}
+            />
+          </Field>
+          {!available.some((slot) => slot.date === selectedDate) && (
+            <p className={ui.muted}>
+              No hay horarios disponibles para esta fecha. Selecciona otra.
+            </p>
+          )}
+          <fieldset aria-describedby={errors.slotId ? 'request-slot-error' : 'slot-timezone'}>
+            <legend>{product ? 'Horario de retiro o entrega' : 'Elige una franja'}</legend>
+            <p id="slot-timezone" className={ui.muted}>
+              Todos los horarios corresponden a Bogotá.
+            </p>
+            <div className={styles.slots}>
+              {available
+                .filter((slot) => slot.date === selectedDate)
+                .map((slot) => (
+                  <label key={slot.id} className={styles.slot}>
+                    <input
+                      type="radio"
+                      value={slot.id}
+                      aria-invalid={!!errors.slotId}
+                      {...register('slotId')}
+                    />
+                    <span>
+                      <strong>{slotDate(slot.date)}</strong>
+                      <small>
+                        {time(slot.startTime)}–{time(slot.endTime)}
+                      </small>
+                    </span>
+                  </label>
+                ))}
+            </div>
+            {errors.slotId && (
+              <p id="request-slot-error" className={ui.fieldError}>
+                {errors.slotId.message}
+              </p>
+            )}
+          </fieldset>
+          <Button
+            type="button"
+            onClick={() =>
+              void trigger('slotId').then((valid) => {
+                if (valid) setStep(2);
+              })
+            }
+          >
+            Continuar
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => setStep(0)}>
+            Volver al paso anterior
+          </Button>
+        </>
+      )}
+      {step === 2 && (
+        <>
+          <div className={styles.summary}>
+            <h3>Revisa tu solicitud</h3>
+            <p>
+              Mascota: <strong>{selectedPet?.name}</strong>
+            </p>
+            <p>
+              Servicio o producto: <strong>{offeringName}</strong>
+            </p>
+            <p>
+              Proveedor: <strong>{providerName}</strong>
+            </p>
+            <p>
+              Fecha: <strong>{selectedSlot && slotDate(selectedSlot.date)}</strong>
+            </p>
+            <p>
+              Hora:{' '}
+              <strong>
+                {selectedSlot && `${time(selectedSlot.startTime)}–${time(selectedSlot.endTime)}`}
+              </strong>
+            </p>
+            {product && (
+              <p>
+                Entrega: <strong>{purchaseType === 'ENTREGA' ? 'Entrega' : 'Retiro'}</strong>
+              </p>
+            )}
+            <div className={ui.spread}>
+              <span>Total</span>
+              <strong className={ui.price}>{money(price)}</strong>
+            </div>
+            <p>La solicitud quedará pendiente de respuesta del proveedor.</p>
+          </div>
+          <Button full disabled={mutation.isPending}>
+            {mutation.isPending
+              ? 'Enviando solicitud…'
+              : product
+                ? 'Solicitar producto'
+                : 'Solicitar servicio'}
+          </Button>
+          <Button type="button" variant="secondary" onClick={() => setStep(1)}>
+            Volver al paso anterior
+          </Button>
+        </>
+      )}
     </form>
   );
 }
@@ -252,6 +378,8 @@ function OfferingDetail({ id }: { id: string }) {
             offeringId={id}
             product={product}
             price={offering.price}
+            offeringName={offering.name}
+            providerName={offering.providerName}
           />
         </section>
       </div>
