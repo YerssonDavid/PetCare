@@ -4,11 +4,14 @@ import { api } from '../../../shared/api/client';
 import type { components } from '../../../shared/api/generated';
 import { registerResponseSchema } from '../../../shared/api/schemas';
 import { Button, Field, Notice } from '../../../shared/ui/components';
+import { Icon } from '../../../shared/ui/Icon';
 import ui from '../../../shared/ui/ui.module.css';
+import styles from '../../auth/AuthPages.module.css';
 
 export function ProviderRegisterPage() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [visible, setVisible] = useState(false);
   const navigate = useNavigate();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -43,9 +46,17 @@ export function ProviderRegisterPage() {
 
   return (
     <>
-      <h1>Crea tu cuenta de proveedor</h1>
-      <p>Comparte tus servicios y productos con propietarios de mascotas.</p>
-      <form className={ui.form} onSubmit={submit}>
+      <h1>Crear tu cuenta</h1>
+      <p className={styles.registerIntro}>Elige cómo quieres formar parte de PetCare.</p>
+      <nav className={styles.roles} aria-label="Tipo de cuenta">
+        <Link to="/registro">
+          Propietario<small>Busco servicios</small>
+        </Link>
+        <Link to="/registro/proveedor" aria-current="page">
+          Proveedor<small>Ofrezco servicios</small>
+        </Link>
+      </nav>
+      <form className={`${ui.form} ${styles.registerForm}`} onSubmit={submit}>
         {error && <Notice>{error}</Notice>}
         <Field id="provider-name" label="Nombre comercial">
           <input id="provider-name" name="nameCommercial" maxLength={100} required />
@@ -69,15 +80,26 @@ export function ProviderRegisterPage() {
           />
         </Field>
         <Field id="provider-password" label="Contraseña">
-          <input
-            id="provider-password"
-            name="password"
-            type="password"
-            minLength={8}
-            maxLength={72}
-            autoComplete="new-password"
-            required
-          />
+          <div className={styles.passwordWrap}>
+            <input
+              id="provider-password"
+              name="password"
+              type={visible ? 'text' : 'password'}
+              minLength={8}
+              maxLength={72}
+              autoComplete="new-password"
+              required
+            />
+            <button
+              type="button"
+              className={styles.passwordToggle}
+              aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              aria-pressed={visible}
+              onClick={() => setVisible(!visible)}
+            >
+              <Icon name="eye" size={18} />
+            </button>
+          </div>
         </Field>
         <Field id="provider-city" label="Ciudad">
           <input id="provider-city" name="city" maxLength={100} required />
@@ -98,12 +120,12 @@ export function ProviderRegisterPage() {
         <Field id="provider-description" label="Descripción (opcional)">
           <textarea id="provider-description" name="description" maxLength={500} />
         </Field>
-        <Button full disabled={saving}>
-          {saving ? 'Creando cuenta…' : 'Crear cuenta de proveedor'}
+        <Button full className={styles.registerButton} disabled={saving}>
+          {saving ? 'Creando cuenta…' : 'Registrarse'}
         </Button>
       </form>
-      <p>
-        <Link to="/registro">Registrarme como propietario</Link>
+      <p className={styles.footnote}>
+        ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
       </p>
     </>
   );

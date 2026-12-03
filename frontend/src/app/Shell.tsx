@@ -29,7 +29,7 @@ export function Shell({ ownerId, role = 'USER' }: { ownerId: string; role?: 'USE
   const current = [...navigation].reverse().find((item) => location.pathname.startsWith(item.path));
   const collapseLabel = collapsed ? 'Expandir barra lateral' : 'Contraer barra lateral';
   return (
-    <div className={styles.shell} data-collapsed={collapsed}>
+    <div className={`prototype ${styles.shell}`} data-collapsed={collapsed}>
       <aside
         id="owner-sidebar"
         className={styles.sidebar}

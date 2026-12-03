@@ -241,6 +241,47 @@
   border-top: 1px solid var(--border);
   margin: 1.25rem 0;
 }
+:global(.prototype) .button {
+  min-height: 48px;
+  border-radius: 5px;
+}
+:global(.prototype) .card {
+  border-radius: 8px;
+}
+:global(.prototype) .notice {
+  border-radius: 5px;
+}
+:global(.prototype) .empty {
+  border-style: solid;
+  border-radius: 8px;
+}
+.dangerButton {
+  background: var(--danger);
+  color: white;
+  border-color: var(--danger);
+}
+.dangerButton:hover {
+  background: var(--danger);
+  opacity: 0.9;
+}
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(16 53 47 / 55%);
+}
+.modal {
+  width: min(100%, 440px);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 1.5rem;
+  background: var(--surface);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
 @keyframes spin {
   to {
     transform: rotate(360deg);
