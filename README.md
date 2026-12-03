@@ -74,7 +74,7 @@ Con una URL absoluta, la API debe permitir el origen del frontend mediante CORS.
 - Salir o perder la autenticación elimina las credenciales y la caché privada. Las respuestas pendientes no pueden restaurar una sesión cerrada.
 - Únicamente se persiste la preferencia de tema, bajo `petcare_theme` en `localStorage`.
 
-La ruta `/` muestra la landing pública sin consultar la API. Los paneles de propietario y proveedor están en `/inicio` y `/proveedor`, respectivamente, y requieren el rol correspondiente. El tema sigue el sistema mientras no exista una elección manual; al pulsar la luna o el sol, se guarda únicamente `dark` o `light`. La barra lateral conserva su estado en memoria al navegar por el panel.
+La ruta `/` muestra la landing pública y consulta el catálogo de la API. Los visitantes pueden explorar las publicaciones y sus detalles; para solicitarlas deben iniciar sesión. Los paneles de propietario y proveedor están en `/inicio` y `/proveedor`, respectivamente, y requieren el rol correspondiente. El tema sigue el sistema mientras no exista una elección manual; al pulsar la luna o el sol, se guarda únicamente `dark` o `light`. La barra lateral conserva su estado en memoria al navegar por el panel.
 
 El registro devuelve una confirmación y conduce al login. El listado de publicaciones propias utiliza `GET /services` y filtra por `providerId`, ya que la API no dispone de un endpoint específico para ese listado.
 

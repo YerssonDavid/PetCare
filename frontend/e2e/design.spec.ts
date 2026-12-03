@@ -1,26 +1,16 @@
 import { expect, test } from '@playwright/test';
 
-test('presents a public landing without API calls and connects sections and registration', async ({
-  page,
-  isMobile,
-}, testInfo) => {
-  const apiCalls: string[] = [];
+test('presents a public landing with services and registration', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.route('**/api/**', (route) => {
-    if (!new URL(route.request().url()).pathname.startsWith('/api/')) return route.continue();
-    apiCalls.push(route.request().url());
-    return route.abort();
-  });
+  await page.route('**/api/services', (route) => route.fulfill({ json: [] }));
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'El cuidado de tu mascota, en un solo lugar.',
+    'Su bienestar, en buenas manos.',
   );
-  await expect(
-    page.getByRole('heading', { name: 'La tecnología también puede cuidar.' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Servicios destacados' })).toBeVisible();
   await expect(page.getByRole('combobox')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('landing-claro.png'), fullPage: true });
@@ -29,24 +19,11 @@ test('presents a public landing without API calls and connects sections and regi
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.screenshot({ path: testInfo.outputPath('landing-oscuro.png'), fullPage: true });
 
-  const navigation = page.getByRole('navigation', { name: 'Navegación pública' });
-  if (isMobile) {
-    await expect(navigation).toBeHidden();
-    await page.getByRole('button', { name: 'Abrir menú' }).click();
-    await navigation.getByRole('link', { name: 'El proyecto' }).focus();
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: 'Abrir menú' })).toBeFocused();
-    await page.getByRole('button', { name: 'Abrir menú' }).click();
-  }
-  await navigation.getByRole('link', { name: 'El proyecto' }).click();
-  await expect(page).toHaveURL(/\/#proyecto$/);
-  if (isMobile) await expect(navigation).toBeHidden();
-  await page.getByRole('link', { name: 'Crear mi cuenta', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Registrarse', exact: true }).click();
   await expect(page).toHaveURL(/\/registro$/);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('link', { name: 'Volver a PetCare' }).click();
   await expect(page).toHaveURL(/\/$/);
-  expect(apiCalls).toEqual([]);
   expect(errors).toEqual([]);
 });
 
@@ -70,7 +47,7 @@ test('follows the system until a manual theme choice and keeps that choice acros
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
-  await page.getByRole('link', { name: 'Ya tengo una cuenta' }).click();
+  await page.getByRole('link', { name: 'Iniciar sesión', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('button', { name: 'Activar modo claro' })).toBeVisible();
   const registerLink = page.getByRole('link', { name: 'Regístrate', exact: true });
@@ -99,7 +76,7 @@ test('keeps manual theme navigation working when browser storage is unavailable'
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('button', { name: 'Activar modo claro' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await page.getByRole('link', { name: 'Ya tengo una cuenta' }).click();
+  await page.getByRole('link', { name: 'Iniciar sesión', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Activar modo oscuro' })).toBeVisible();
 });
 
