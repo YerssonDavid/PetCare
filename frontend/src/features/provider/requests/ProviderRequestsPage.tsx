@@ -50,6 +50,7 @@ function RequestActions({ id }: { id: string }) {
         </Button>
         <Button
           variant="secondary"
+          className={ui.dangerButton}
           disabled={mutation.isPending}
           onClick={() => setRejecting(!rejecting)}
         >
@@ -57,12 +58,33 @@ function RequestActions({ id }: { id: string }) {
         </Button>
       </div>
       {rejecting && (
-        <form className={ui.form} onSubmit={reject}>
-          <Field id={`reason-${id}`} label="Motivo del rechazo">
-            <textarea id={`reason-${id}`} name="reason" maxLength={500} required />
-          </Field>
-          <Button disabled={mutation.isPending}>Confirmar rechazo</Button>
-        </form>
+        <div className={ui.modalBackdrop}>
+          <div
+            className={ui.modal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`reject-title-${id}`}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setRejecting(false);
+            }}
+          >
+            <h2 id={`reject-title-${id}`}>¿Rechazar esta solicitud?</h2>
+            <p>Indica el motivo para informar al propietario.</p>
+            <form className={ui.form} onSubmit={reject}>
+              <Field id={`reason-${id}`} label="Motivo del rechazo">
+                <textarea id={`reason-${id}`} name="reason" maxLength={500} required autoFocus />
+              </Field>
+              <div className={ui.row}>
+                <Button type="button" variant="secondary" onClick={() => setRejecting(false)}>
+                  Cancelar
+                </Button>
+                <Button className={ui.dangerButton} disabled={mutation.isPending}>
+                  Confirmar rechazo
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

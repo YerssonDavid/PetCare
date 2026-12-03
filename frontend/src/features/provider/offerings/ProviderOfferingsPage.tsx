@@ -147,6 +147,9 @@ export function ProviderOfferingsPage() {
             <p>
               {money(offering.price)} · {offering.type === 'SERVICIO' ? 'Servicio' : 'Producto'}
             </p>
+            <Button type="button" variant="secondary" disabled>
+              Editar publicación
+            </Button>
             <SlotForm offeringId={offering.id} />
           </article>
         ))}
