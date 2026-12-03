@@ -48,6 +48,61 @@
   --shadow: 0 8px 30px rgb(0 0 0 / 12%);
 }
 
+/* The prototype theme is scoped to the application, leaving the landing untouched. */
+.prototype {
+  --background: #fff8f1;
+  --surface: #fff;
+  --surface-soft: #f9fafb;
+  --surface-accent: #d9f0e8;
+  --text: #10352f;
+  --muted: #6b7280;
+  --primary: #0f766e;
+  --primary-hover: #10352f;
+  --on-primary: #fff;
+  --border: #e5e7eb;
+  --danger: #b91c1c;
+  --danger-bg: #fee2e2;
+  --success: #15803d;
+  --success-bg: #dcfce7;
+  --warning: #b45309;
+  --warning-bg: #fef3c7;
+  --focus: #0f766e;
+  --shadow: 0 2px 6px rgb(16 53 47 / 6%);
+  font-family: 'Nunito', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--background);
+}
+:root[data-theme='dark'] .prototype {
+  --background: #111827;
+  --surface: #1f2937;
+  --surface-soft: #263342;
+  --surface-accent: #244139;
+  --text: #f9fafb;
+  --muted: #c1cbd4;
+  --primary: #2dd4bf;
+  --primary-hover: #83e6d8;
+  --on-primary: #10352f;
+  --border: #40515d;
+  --danger: #ffb4aa;
+  --danger-bg: #462925;
+  --success: #9ed8b1;
+  --success-bg: #203c2c;
+  --warning: #ecd18e;
+  --warning-bg: #3c3421;
+  --focus: #2dd4bf;
+  --shadow: 0 2px 6px rgb(0 0 0 / 15%);
+}
+.prototype input,
+.prototype select,
+.prototype textarea {
+  border-radius: 5px;
+}
+.prototype h1,
+.prototype h2,
+.prototype h3 {
+  letter-spacing: 0;
+}
+
 * {
   box-sizing: border-box;
 }
