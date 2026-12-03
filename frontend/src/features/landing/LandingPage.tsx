@@ -1,301 +1,177 @@
-import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ThemeToggle } from '../../app/ThemeToggle';
+import { publicOfferingsQuery } from '../../shared/api/queries';
+import { categories, categoryLabels } from '../../shared/api/schemas';
+import { money } from '../../shared/lib/format';
 import { Brand } from '../../shared/ui/Brand';
-import { ButtonLink } from '../../shared/ui/components';
+import { Button, ButtonLink, EmptyState, Loading, QueryError } from '../../shared/ui/components';
 import { Icon } from '../../shared/ui/Icon';
 import { useSession } from '../auth/useSession';
-import { PetCompanions } from './PetCompanions';
-import ui from '../../shared/ui/ui.module.css';
+import { OfferingVisual } from '../owner/offerings/OfferingVisual';
 import styles from './LandingPage.module.css';
 
-const features = [
-  {
-    icon: 'paw',
-    title: 'Su propio espacio',
-    description: 'Registra a tus mascotas y ten su información a mano para cada nuevo cuidado.',
-  },
-  {
-    icon: 'services',
-    title: 'Cuidados a su medida',
-    description: 'Explora servicios y productos. Consulta sus detalles y conoce al proveedor.',
-  },
-  {
-    icon: 'calendar',
-    title: 'Organízate con calma',
-    description: 'Consulta las franjas disponibles y envía la solicitud que tu compañero necesita.',
-  },
-  {
-    icon: 'heart',
-    title: 'Cada paso, más claro',
-    description: 'Sigue el estado de tus solicitudes y consulta su historial desde un mismo lugar.',
-  },
-] as const;
+const descriptions = {
+  VETERINARIA: 'Consultas y vacunas para acompañar sus primeros cuidados.',
+  PELUQUERIA: 'Baño y corte para mantener su higiene y comodidad.',
+  PASEO: 'Actividad y compañía para crear una rutina saludable.',
+  CUIDADO_TEMPORAL: 'Compañía y atención cuando no puedas estar en casa.',
+};
 
-const steps = [
-  { title: 'Crea tu cuenta', description: 'Un primer paso para organizar todo su cuidado.' },
-  {
-    title: 'Presenta a tu compañero',
-    description: 'Registra su nombre, tipo y los detalles que lo hacen único.',
-  },
-  {
-    title: 'Encuentra su próximo cuidado',
-    description: 'Explora, envía una solicitud y sigue su respuesta.',
-  },
-];
+export function PublicHeader() {
+  const session = useSession();
+  return (
+    <header className={styles.header}>
+      <div className={styles.headerInner}>
+        <Link to="/" aria-label="PetCare, página principal">
+          <Brand />
+        </Link>
+        <nav className={styles.navigation} aria-label="Navegación pública">
+          <Link to="/">Servicios</Link>
+          <Link to="/solicitudes">Mis citas</Link>
+        </nav>
+        <div className={styles.headerActions}>
+          <ThemeToggle />
+          {session ? (
+            <Link to={session.role === 'PROVIDER' ? '/proveedor' : '/inicio'}>Mi espacio</Link>
+          ) : (
+            <>
+              <Link to="/login">Iniciar sesión</Link>
+              <Link to="/registro">Registrarse</Link>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
 
 export function LandingPage() {
-  const session = useSession();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuToggle = useRef<HTMLButtonElement>(null);
-  const destination = session
-    ? session.role === 'PROVIDER'
-      ? '/proveedor'
-      : '/inicio'
-    : '/registro';
-  const action = session ? 'Ir a mi espacio' : 'Crear mi cuenta';
-
+  const [params, setParams] = useSearchParams();
+  const category = params.get('categoria') || '';
+  const search = params.get('q') || '';
+  const query = useQuery(publicOfferingsQuery());
+  const offerings = query.data?.filter(
+    (item) =>
+      (!category || item.category === category) &&
+      `${item.name} ${item.description}`
+        .toLocaleLowerCase('es')
+        .includes(search.trim().toLocaleLowerCase('es')),
+  );
   return (
-    <div className={styles.page}>
-      <header className={styles.header}>
-        <div className={styles.headerInner}>
-          <Link to="/" className={styles.brandLink} aria-label="PetCare, página principal">
-            <Brand />
-          </Link>
-          <nav
-            id="landing-navigation"
-            aria-label="Navegación pública"
-            className={styles.navigation}
-            data-open={menuOpen}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                setMenuOpen(false);
-                menuToggle.current?.focus();
-              }
-            }}
-          >
-            <a href="#funcionalidades" onClick={() => setMenuOpen(false)}>
-              Qué puedes hacer
-            </a>
-            <a href="#como-funciona" onClick={() => setMenuOpen(false)}>
-              Cómo funciona
-            </a>
-            <a href="#proyecto" onClick={() => setMenuOpen(false)}>
-              El proyecto
-            </a>
-            <div className={styles.mobileAccount}>
-              {session ? (
-                <Link to="/inicio">Ir a mi espacio</Link>
-              ) : (
-                <>
-                  <Link to="/login">Iniciar sesión</Link>
-                  <Link to="/registro">Crear cuenta</Link>
-                </>
-              )}
-            </div>
-          </nav>
-          <div className={styles.headerActions}>
-            <ThemeToggle />
-            <div className={styles.desktopAccount}>
-              {!session && (
-                <Link to="/login" className={styles.loginLink}>
-                  Iniciar sesión
-                </Link>
-              )}
-              <ButtonLink to={destination}>{session ? action : 'Crear cuenta'}</ButtonLink>
-            </div>
-            <button
-              ref={menuToggle}
-              type="button"
-              className={`${ui.iconButton} ${styles.menuToggle}`}
-              aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
-              aria-expanded={menuOpen}
-              aria-controls="landing-navigation"
-              onClick={() => setMenuOpen((value) => !value)}
-            >
-              <Icon name={menuOpen ? 'close' : 'menu'} />
-            </button>
-          </div>
-        </div>
-      </header>
-
+    <div className={`prototype ${styles.page}`}>
+      <PublicHeader />
       <main id="main-content" tabIndex={-1}>
-        <section className={`${styles.container} ${styles.hero}`} aria-labelledby="landing-title">
-          <div className={styles.heroCopy}>
-            <span className={styles.pill}>
-              <Icon name="paw" size={16} /> CUIDADO QUE CONECTA
-            </span>
-            <h1 id="landing-title">
-              El cuidado de tu mascota, <span>en un solo lugar.</span>
-            </h1>
+        <section className={styles.hero}>
+          <div className={styles.container}>
+            <h1>Su bienestar, en buenas manos.</h1>
             <p>
-              Ellos hacen tu vida más bonita. PetCare te ayuda a organizar la suya: encuentra
-              servicios, descubre productos y acompaña cada paso de su cuidado.
+              ¿Tu primera mascota? Encuentra el servicio que necesita y empieza a cuidarla con
+              confianza.
             </p>
-            <div className={styles.actions}>
-              <ButtonLink to={destination}>
-                {action}
-                <Icon name="arrow" size={18} />
-              </ButtonLink>
-              {!session && (
-                <ButtonLink to="/login" variant="secondary">
-                  Ya tengo una cuenta
-                </ButtonLink>
-              )}
-            </div>
-            <span className={styles.heroNote}>
-              <Icon name="heart" size={16} /> Pensado para ti y para quien siempre te acompaña.
-            </span>
-          </div>
-          <div className={styles.heroVisual}>
-            <div className={styles.illustration}>
-              <PetCompanions />
-            </div>
-            <div className={styles.careTag}>
-              <span className={styles.tagIcon}>
-                <Icon name="heart" size={19} />
-              </span>
-              <span>
-                Pequeños cuidados.<strong>Grandes compañeros.</strong>
-              </span>
-            </div>
-            <div className={styles.visualCaption}>
-              <Icon name="paw" size={18} /> Más cuidado. Más momentos juntos.
-            </div>
+            <form
+              className={styles.searchForm}
+              onSubmit={(event) => {
+                event.preventDefault();
+                const value =
+                  new FormData(event.currentTarget).get('search')?.toString().trim() || '';
+                setParams(value ? { q: value } : {});
+              }}
+            >
+              <label htmlFor="landing-search">¿Qué cuidado necesitas?</label>
+              <div>
+                <input
+                  key={search}
+                  id="landing-search"
+                  name="search"
+                  defaultValue={search}
+                  placeholder="Servicio o producto"
+                  type="search"
+                />
+                <Button>Buscar servicios</Button>
+              </div>
+            </form>
           </div>
         </section>
-
-        <section
-          id="funcionalidades"
-          className={styles.featureSection}
-          aria-labelledby="features-title"
-        >
-          <div className={styles.container}>
-            <div className={styles.sectionHeading}>
-              <div>
-                <span className={ui.eyebrow}>TU COMPAÑERO, EN EL CENTRO</span>
-                <h2 id="features-title">
-                  Menos vueltas.
-                  <br />
-                  Más tiempo juntos.
-                </h2>
-              </div>
-              <p>
-                Desde su información hasta su próxima solicitud. Lo que necesitas para organizar su
-                bienestar, conectado.
-              </p>
-            </div>
-            <div className={styles.featureGrid}>
-              {features.map((feature, index) => (
-                <article key={feature.title} className={styles.featureCard}>
-                  <div className={styles.featureTop}>
-                    <span className={styles.featureIcon}>
-                      <Icon name={feature.icon} size={23} />
-                    </span>
-                    <span className={styles.featureNumber}>0{index + 1}</span>
-                  </div>
-                  <h3>{feature.title}</h3>
-                  <p>{feature.description}</p>
-                </article>
+        <div className={styles.container}>
+          <section className={styles.section} aria-labelledby="categories-title">
+            <h2 id="categories-title">Un cuidado para cada necesidad</h2>
+            <div className={styles.categories}>
+              {categories.map((item) => (
+                <Link
+                  key={item}
+                  to={`/?categoria=${item}#servicios`}
+                  className={styles.category}
+                  aria-current={category === item ? 'true' : undefined}
+                >
+                  <Icon name="heart" size={20} />
+                  <h3>{categoryLabels[item]}</h3>
+                  <p>{descriptions[item]}</p>
+                </Link>
               ))}
             </div>
-          </div>
-        </section>
-
-        <section
-          id="como-funciona"
-          className={`${styles.container} ${styles.stepsSection}`}
-          aria-labelledby="steps-title"
-        >
-          <div className={styles.centerHeading}>
-            <span className={ui.eyebrow}>ASÍ DE SENCILLO</span>
-            <h2 id="steps-title">Su próximo cuidado empieza aquí.</h2>
-            <p>Tres pasos para tener todo un poco más cerca.</p>
-          </div>
-          <ol className={styles.steps}>
-            {steps.map((step, index) => (
-              <li key={step.title}>
-                <span className={styles.stepNumber} aria-hidden="true">
-                  0{index + 1}
-                </span>
-                <h3>{step.title}</h3>
-                <p>{step.description}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section
-          id="proyecto"
-          className={`${styles.container} ${styles.projectSection}`}
-          aria-labelledby="project-title"
-        >
-          <div className={styles.projectCopy}>
-            <span className={styles.projectEyebrow}>CON PROPÓSITO, CON CARIÑO</span>
-            <h2 id="project-title">La tecnología también puede cuidar.</h2>
-            <p>
-              PetCare nace como un proyecto académico de Análisis y Diseño de Sistemas. Nuestro
-              propósito es acercar a los propietarios de mascotas a los servicios y productos que
-              sus compañeros necesitan.
-            </p>
-            <span className={styles.academicNote}>
-              Un proyecto pensado desde el cuidado y construido para conectar.
-            </span>
-          </div>
-          <div className={styles.projectValues}>
-            <div>
-              <Icon name="services" />
-              <span>
-                <strong>Conectar</strong>Información de servicios y productos en un mismo espacio.
-              </span>
+          </section>
+          <section id="servicios" className={styles.section} aria-labelledby="services-title">
+            <div className={styles.sectionHeader}>
+              <div>
+                <h2 id="services-title">Servicios destacados</h2>
+                <p>Conoce a quienes pueden acompañarte en su cuidado.</p>
+              </div>
+              {(category || search) && <Link to="/#servicios">Ver todos</Link>}
             </div>
-            <div>
-              <Icon name="calendar" />
-              <span>
-                <strong>Organizar</strong>Disponibilidad y solicitudes fáciles de consultar.
-              </span>
-            </div>
-            <div>
-              <Icon name="heart" />
-              <span>
-                <strong>Acompañar</strong>Seguimiento de cada solicitud, de principio a fin.
-              </span>
-            </div>
-          </div>
-        </section>
-
-        <section
-          className={`${styles.container} ${styles.closing}`}
-          aria-labelledby="closing-title"
-        >
-          <span className={styles.closingIcon}>
-            <Icon name="paw" size={28} />
-          </span>
-          <h2 id="closing-title">Su bienestar comienza contigo.</h2>
-          <p>Nosotros te ayudamos a tener su cuidado un poco más organizado.</p>
-          <ButtonLink to={destination}>
-            {action}
-            <Icon name="arrow" size={18} />
-          </ButtonLink>
-        </section>
+            {query.isPending ? (
+              <Loading>Buscando cuidados para tu mascota…</Loading>
+            ) : query.isError ? (
+              <QueryError error={query.error} retry={() => void query.refetch()} />
+            ) : !offerings?.length ? (
+              <EmptyState title="No encontramos servicios">
+                Prueba otra búsqueda o vuelve a consultar más adelante.
+              </EmptyState>
+            ) : (
+              <div className={styles.cards}>
+                {offerings.map((offering) => (
+                  <article key={offering.id} className={styles.card}>
+                    <OfferingVisual
+                      imageUrl={offering.imageUrl}
+                      product={offering.type === 'PRODUCTO'}
+                    />
+                    <h3>{offering.name}</h3>
+                    <p>{offering.description}</p>
+                    <strong>{money(offering.price)}</strong>
+                    <ButtonLink to={`/servicios/${offering.id}`} variant="secondary">
+                      Ver detalles
+                    </ButtonLink>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       </main>
-
       <footer className={styles.footer}>
         <div className={`${styles.container} ${styles.footerInner}`}>
           <div>
             <Brand />
-            <p>El cuidado de tu mascota, en un solo lugar.</p>
+            <p>Su bienestar, en buenas manos. Encuentra el cuidado que tu mascota necesita.</p>
+            <small>© {new Date().getFullYear()} PetCare</small>
           </div>
-          <nav aria-label="Navegación del pie de página">
-            <a href="#funcionalidades">Funcionalidades</a>
-            <a href="#como-funciona">Cómo funciona</a>
-            <a href="#proyecto">El proyecto</a>
-            <a href="https://github.com/YerssonDavid/PetCare">GitHub</a>
-          </nav>
-        </div>
-        <div className={`${styles.container} ${styles.footerBottom}`}>
-          <span>© {new Date().getFullYear()} PetCare</span>
-          <span>Proyecto académico</span>
+          <div>
+            <strong>Servicios</strong>
+            {categories.map((item) => (
+              <Link key={item} to={`/?categoria=${item}#servicios`}>
+                {categoryLabels[item]}
+              </Link>
+            ))}
+          </div>
+          <div>
+            <strong>PetCare</strong>
+            <Link to="/registro/proveedor">Soy proveedor</Link>
+            <Link to="/registro">Crear cuenta</Link>
+          </div>
+          <div>
+            <strong>Contacto</strong>
+            <a href="https://github.com/YerssonDavid/PetCare">Proyecto PetCare</a>
+          </div>
         </div>
       </footer>
     </div>

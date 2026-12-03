@@ -1,6 +1,14 @@
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Link,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router-dom';
 import { AuthLayout, LoginPage, RegisterPage } from '../features/auth/AuthPages';
 import { authSession } from '../features/auth/session';
 import { useSession } from '../features/auth/useSession';
@@ -14,6 +22,7 @@ import { Button, EmptyState } from '../shared/ui/components';
 import { Shell } from './Shell';
 import { ThemeProvider } from './ThemeProvider';
 import { LandingPage } from '../features/landing/LandingPage';
+import { PublicOfferingPage } from '../features/landing/PublicOfferingPage';
 import { ProviderRegisterPage } from '../features/provider/registration/ProviderRegisterPage';
 import { ProviderOfferingsPage } from '../features/provider/offerings/ProviderOfferingsPage';
 import {
@@ -59,6 +68,21 @@ function ProtectedShell({ role }: { role: 'USER' | 'PROVIDER' }) {
   if (session.role !== role)
     return <Navigate to={session.role === 'PROVIDER' ? '/proveedor' : '/inicio'} replace />;
   return <Shell ownerId={session.id} role={session.role} />;
+}
+
+function CatalogShell() {
+  const session = useSession();
+  return session?.role === 'USER' ? <Shell ownerId={session.id} role="USER" /> : <Outlet />;
+}
+
+function CatalogRoute() {
+  const session = useSession();
+  return session?.role === 'USER' ? <CatalogPage /> : <LandingPage />;
+}
+
+function OfferingRoute() {
+  const session = useSession();
+  return session?.role === 'USER' ? <OfferingPage /> : <PublicOfferingPage />;
 }
 
 function RouteFocus() {
@@ -113,10 +137,12 @@ export function App() {
               <Route element={<ProtectedShell role="USER" />}>
                 <Route path="/inicio" element={<DashboardPage />} />
                 <Route path="/mascotas" element={<PetsPage />} />
-                <Route path="/servicios" element={<CatalogPage />} />
-                <Route path="/servicios/:id" element={<OfferingPage />} />
                 <Route path="/solicitudes" element={<RequestsPage />} />
                 <Route path="/solicitudes/:id/historial" element={<HistoryPage />} />
+              </Route>
+              <Route element={<CatalogShell />}>
+                <Route path="/servicios" element={<CatalogRoute />} />
+                <Route path="/servicios/:id" element={<OfferingRoute />} />
               </Route>
               <Route element={<ProtectedShell role="PROVIDER" />}>
                 <Route path="/proveedor" element={<ProviderDashboardPage />} />

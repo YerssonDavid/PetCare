@@ -24,6 +24,17 @@ export const petsQuery = (ownerId: string) =>
     queryKey: ownerKeys.pets(ownerId),
     queryFn: ({ signal }) => api('/pets', z.array(petSchema), { signal }),
   });
+export const publicOfferingsQuery = () =>
+  queryOptions({
+    queryKey: ['public', 'offerings'],
+    queryFn: ({ signal }) => api('/services', z.array(offeringSchema), { signal, public: true }),
+  });
+export const publicOfferingQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['public', 'offering', id],
+    queryFn: ({ signal }) =>
+      api(`/services/${encodeURIComponent(id)}`, offeringDetailSchema, { signal, public: true }),
+  });
 export const offeringsQuery = (ownerId: string, category = '') =>
   queryOptions({
     queryKey: [...ownerKeys.offerings(ownerId), 'list', category],

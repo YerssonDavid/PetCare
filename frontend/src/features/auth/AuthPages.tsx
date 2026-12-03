@@ -70,8 +70,8 @@ export function AuthLayout() {
         <div className={styles.formContent}>
           {location.pathname === '/login' && (
             <nav className={styles.tabs} aria-label="Acceso a PetCare">
-              <NavLink to="/login">Iniciar sesión</NavLink>
-              <NavLink to="/registro">Crear cuenta</NavLink>
+              <NavLink to={`/login${location.search}`}>Iniciar sesión</NavLink>
+              <NavLink to={`/registro${location.search}`}>Crear cuenta</NavLink>
             </nav>
           )}
           <Outlet />
@@ -187,10 +187,11 @@ export function LoginPage() {
       </p>
       <p className={styles.footnote}>
         <span className={styles.loginMobile}>
-          ¿Es tu primera visita? <Link to="/registro">Crea tu cuenta de propietario</Link>
+          ¿Es tu primera visita?{' '}
+          <Link to={`/registro${location.search}`}>Crea tu cuenta de propietario</Link>
         </span>
         <span className={styles.loginDesktop}>
-          ¿No tienes cuenta? <Link to="/registro">Regístrate</Link>
+          ¿No tienes cuenta? <Link to={`/registro${location.search}`}>Regístrate</Link>
         </span>
       </p>
     </>
@@ -201,6 +202,7 @@ export function RegisterPage() {
   const [error, setError] = useState('');
   const [visible, setVisible] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const {
     register,
     handleSubmit,
@@ -230,7 +232,9 @@ export function RegisterPage() {
               body,
               public: true,
             });
-            navigate('/login?registro=completo', { replace: true });
+            const params = new URLSearchParams(location.search);
+            params.set('registro', 'completo');
+            navigate(`/login?${params.toString()}`, { replace: true });
           } catch (caught) {
             setError(caught instanceof Error ? caught.message : 'No pudimos crear tu cuenta.');
           }
@@ -299,7 +303,7 @@ export function RegisterPage() {
         </Button>
       </form>
       <p className={styles.footnote}>
-        ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
+        ¿Ya tienes cuenta? <Link to={`/login${location.search}`}>Inicia sesión</Link>
       </p>
     </>
   );

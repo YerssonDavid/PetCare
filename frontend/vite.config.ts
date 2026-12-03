@@ -22,6 +22,13 @@ export default defineConfig(({ mode }) => {
       include: ['src/**/*.test.{ts,tsx}'],
       clearMocks: true,
       restoreMocks: true,
+      coverage: {
+        provider: 'v8',
+        include: ['src/**/*.{ts,tsx}'],
+        exclude: ['src/**/*.test.{ts,tsx}', 'src/**/*.d.ts', 'src/test/**', 'src/main.tsx'],
+        reporter: ['text', 'html', 'json-summary'],
+        thresholds: { lines: 86, statements: 86, functions: 86, branches: 86 },
+      },
     },
   };
 });
