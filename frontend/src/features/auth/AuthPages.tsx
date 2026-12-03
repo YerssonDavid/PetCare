@@ -36,21 +36,30 @@ export function AuthLayout() {
   const location = useLocation();
   if (session) return <Navigate to={postLoginPath(location.search, session.role)} replace />;
   return (
-    <main id="main-content" tabIndex={-1} className={styles.layout}>
+    <main id="main-content" tabIndex={-1} className={`prototype ${styles.layout}`}>
       <section className={styles.brandPanel}>
         <div>
           <Link to="/" className={styles.brandLink} aria-label="PetCare, página principal">
             <Brand />
           </Link>
-          <h1>El cuidado de tu mascota, en un solo lugar.</h1>
+          <span className={styles.brandEyebrow}>EL CUIDADO EMPIEZA AQUÍ</span>
+          <h1>
+            {location.pathname === '/login'
+              ? 'Qué bueno tenerte de vuelta.'
+              : 'Su bienestar, en buenas manos.'}
+          </h1>
           <p>
             Encuentra y gestiona servicios de cuidado para tus mascotas con información clara y
             confirmaciones organizadas.
           </p>
         </div>
-        <span className={styles.academicProject}>PROYECTO ACADÉMICO</span>
+        <span className={styles.academicProject}>
+          Contigo en cada etapa · Veterinaria · Peluquería · Paseo · Cuidado temporal
+        </span>
       </section>
-      <section className={styles.formPanel}>
+      <section
+        className={`${styles.formPanel} ${location.pathname.startsWith('/registro') ? styles.registrationPanel : styles.loginPanel}`}
+      >
         <div className={styles.themeRow}>
           <Link to="/" className={styles.homeLink}>
             <Icon name="back" size={16} />
@@ -59,10 +68,12 @@ export function AuthLayout() {
           <ThemeToggle />
         </div>
         <div className={styles.formContent}>
-          <nav className={styles.tabs} aria-label="Acceso a PetCare">
-            <NavLink to="/login">Iniciar sesión</NavLink>
-            <NavLink to="/registro">Crear cuenta</NavLink>
-          </nav>
+          {location.pathname === '/login' && (
+            <nav className={styles.tabs} aria-label="Acceso a PetCare">
+              <NavLink to="/login">Iniciar sesión</NavLink>
+              <NavLink to="/registro">Crear cuenta</NavLink>
+            </nav>
+          )}
           <Outlet />
         </div>
       </section>
@@ -87,8 +98,16 @@ export function LoginPage() {
   });
   return (
     <>
-      <h1>Bienvenido nuevamente</h1>
-      <p className={styles.intro}>Ingresa con el correo y la contraseña de tu cuenta.</p>
+      <h1>
+        <span className={styles.loginMobile}>Bienvenido nuevamente</span>
+        <span className={styles.loginDesktop}>Iniciar sesión</span>
+      </h1>
+      <p className={styles.intro}>
+        <span className={styles.loginMobile}>
+          Ingresa con el correo y la contraseña de tu cuenta.
+        </span>
+        <span className={styles.loginDesktop}>Entra para cuidar de quien más quieres.</span>
+      </p>
       <form
         className={ui.form}
         noValidate
@@ -141,19 +160,38 @@ export function LoginPage() {
             <button
               type="button"
               className={styles.passwordToggle}
+              aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
               aria-pressed={visible}
               onClick={() => setVisible(!visible)}
             >
-              {visible ? 'Ocultar' : 'Mostrar'}
+              <span className={styles.loginMobile}>{visible ? 'Ocultar' : 'Mostrar'}</span>
+              <span className={styles.loginDesktop}>
+                <Icon name="eye" size={18} />
+              </span>
             </button>
           </div>
         </Field>
+        <div className={styles.loginDesktop}>
+          <button type="button" className={styles.disabledLink} disabled>
+            ¿Olvidaste tu contraseña?
+          </button>
+        </div>
         <Button full disabled={isSubmitting}>
           {isSubmitting ? 'Iniciando sesión…' : 'Iniciar sesión'}
         </Button>
       </form>
+      <p className={`${styles.footnote} ${styles.loginMobile}`}>
+        <button type="button" className={styles.disabledLink} disabled>
+          ¿Olvidaste tu contraseña?
+        </button>
+      </p>
       <p className={styles.footnote}>
-        ¿Es tu primera visita? <Link to="/registro">Crea tu cuenta de propietario</Link>
+        <span className={styles.loginMobile}>
+          ¿Es tu primera visita? <Link to="/registro">Crea tu cuenta de propietario</Link>
+        </span>
+        <span className={styles.loginDesktop}>
+          ¿No tienes cuenta? <Link to="/registro">Regístrate</Link>
+        </span>
       </p>
     </>
   );
@@ -161,6 +199,7 @@ export function LoginPage() {
 
 export function RegisterPage() {
   const [error, setError] = useState('');
+  const [visible, setVisible] = useState(false);
   const navigate = useNavigate();
   const {
     register,
@@ -169,12 +208,18 @@ export function RegisterPage() {
   } = useForm<z.infer<typeof registerSchema>>({ resolver: zodResolver(registerSchema) });
   return (
     <>
-      <h1>Comienza una nueva historia</h1>
-      <p className={styles.intro}>
-        Crea tu cuenta de propietario y dale a tu mascota el cuidado que merece.
-      </p>
+      <h1>Crear tu cuenta</h1>
+      <p className={styles.registerIntro}>Elige cómo quieres formar parte de PetCare.</p>
+      <nav className={styles.roles} aria-label="Tipo de cuenta">
+        <Link to="/registro" aria-current="page">
+          Propietario<small>Busco servicios</small>
+        </Link>
+        <Link to="/registro/proveedor">
+          Proveedor<small>Ofrezco servicios</small>
+        </Link>
+      </nav>
       <form
-        className={ui.form}
+        className={`${ui.form} ${styles.registerForm}`}
         noValidate
         onSubmit={handleSubmit(async (values) => {
           setError('');
@@ -227,27 +272,34 @@ export function RegisterPage() {
           />
         </Field>
         <Field id="register-password" label="Contraseña" error={errors.password?.message}>
-          <input
-            id="register-password"
-            type="password"
-            autoComplete="new-password"
-            placeholder="Mínimo 8 caracteres"
-            maxLength={72}
-            aria-invalid={!!errors.password}
-            aria-describedby={errors.password ? 'register-password-error' : undefined}
-            {...register('password')}
-          />
+          <div className={styles.passwordWrap}>
+            <input
+              id="register-password"
+              type={visible ? 'text' : 'password'}
+              autoComplete="new-password"
+              placeholder="Mínimo 8 caracteres"
+              maxLength={72}
+              aria-invalid={!!errors.password}
+              aria-describedby={errors.password ? 'register-password-error' : undefined}
+              {...register('password')}
+            />
+            <button
+              type="button"
+              className={styles.passwordToggle}
+              aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              aria-pressed={visible}
+              onClick={() => setVisible(!visible)}
+            >
+              <Icon name="eye" size={18} />
+            </button>
+          </div>
         </Field>
-        <Button full disabled={isSubmitting}>
-          {isSubmitting ? 'Creando tu cuenta…' : 'Crear cuenta'}
+        <Button full className={styles.registerButton} disabled={isSubmitting}>
+          {isSubmitting ? 'Creando tu cuenta…' : 'Registrarse'}
         </Button>
       </form>
       <p className={styles.footnote}>
-        Tu cuenta te permitirá gestionar tus mascotas y sus solicitudes.
-      </p>
-      <p className={styles.footnote}>
-        ¿Ofreces servicios o productos?{' '}
-        <Link to="/registro/proveedor">Regístrate como proveedor</Link>
+        ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
       </p>
     </>
   );

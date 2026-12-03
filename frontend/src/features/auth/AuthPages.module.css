@@ -130,23 +130,190 @@
   font-size: 0.75rem;
   font-weight: 700;
 }
+.roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+.registerIntro {
+  display: none;
+}
+@media (min-width: 851px) {
+  .registerIntro {
+    display: block;
+    margin-bottom: 1.25rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+  .registerForm {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .registerForm > button,
+  .registerForm > [role='alert'],
+  .registerForm > [role='status'] {
+    grid-column: 1 / -1;
+  }
+}
+.roles a {
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.roles a[aria-current='page'] {
+  border-color: var(--primary);
+  background: var(--surface-accent);
+}
+.roles a::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 0.5rem;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  vertical-align: -2px;
+}
+.roles a[aria-current='page']::before {
+  border-color: var(--primary);
+  background: var(--primary);
+  box-shadow: inset 0 0 0 3px var(--surface-accent);
+}
+.roles small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 400;
+  margin-top: 0.35rem;
+}
+.disabledLink {
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+.loginDesktop {
+  display: none;
+}
+@media (min-width: 851px) {
+  .loginPanel .tabs,
+  .loginMobile {
+    display: none;
+  }
+  .loginDesktop {
+    display: inline;
+  }
+  div.loginDesktop {
+    display: block;
+  }
+  .loginPanel .disabledLink {
+    padding: 0;
+    font-size: 0.8rem;
+  }
+}
+.registerButton {
+  background: #0f766e;
+  color: #fff;
+}
+.registerButton:hover {
+  background: #115e59;
+}
+:global([data-theme='dark']) .registerButton {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+:global([data-theme='dark']) .registerButton:hover {
+  background: var(--primary-hover);
+}
+
+/* Prototype: warm canvas, introductory copy and a white form card. */
+.layout {
+  grid-template-columns: minmax(250px, 420px) minmax(0, 520px);
+  justify-content: center;
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+  padding: 3rem;
+  background: var(--background);
+}
+.brandPanel {
+  min-height: 400px;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  justify-content: center;
+}
+.brandPanel::after {
+  display: none;
+}
+.brandPanel h1 {
+  font-size: clamp(2rem, 3vw, 2.8rem);
+  margin: 0.75rem 0 1rem;
+}
+.brandEyebrow {
+  display: block;
+  margin-top: 4rem;
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.brandPanel p {
+  color: var(--muted);
+}
+.academicProject {
+  background: var(--surface-accent);
+  color: var(--text);
+  padding: 1.25rem;
+  font-size: 0.8rem;
+  letter-spacing: 0;
+}
+.formPanel {
+  padding: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.formContent {
+  max-width: none;
+  padding: 2rem 0 0;
+}
+.registrationPanel .formContent h1 {
+  margin-bottom: 1rem;
+}
+.tabs {
+  margin-bottom: 2rem;
+}
 @media (max-width: 850px) {
   .layout {
-    grid-template-columns: minmax(260px, 0.8fr) 1fr;
+    grid-template-columns: minmax(0, 520px);
   }
   .brandPanel {
-    padding: 2rem;
+    min-height: 0;
+    padding: 0;
   }
   .brandPanel h1 {
-    font-size: 2.8rem;
+    display: none;
+  }
+  .brandEyebrow {
+    display: none;
+  }
+  .brandPanel p,
+  .academicProject {
+    display: none;
   }
 }
 @media (max-width: 650px) {
   .layout {
     grid-template-columns: 1fr;
+    align-content: start;
+    gap: 1.5rem;
+    padding: 1.5rem;
   }
   .brandPanel {
-    padding: 1.5rem;
+    padding: 0;
     gap: 1rem;
   }
   .brandPanel h1 {
@@ -162,7 +329,12 @@
     display: none;
   }
   .formPanel {
-    padding: 1rem 1.25rem;
+    padding: 1.25rem;
+  }
+  .registrationPanel {
+    padding: 0;
+    border: 0;
+    background: transparent;
   }
   .formContent {
     padding: 1.5rem 0;

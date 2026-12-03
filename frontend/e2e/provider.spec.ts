@@ -103,7 +103,7 @@ test('provider can register, publish, create a slot and respond to a request', a
   await page.getByLabel('Contraseña').fill('password123');
   await page.getByLabel('Ciudad').fill('Bogotá');
   await page.getByLabel('Años de experiencia').fill('4');
-  await page.getByRole('button', { name: 'Crear cuenta de proveedor' }).click();
+  await page.getByRole('button', { name: 'Registrarse', exact: true }).click();
   await expect(page).toHaveURL(/\/login\?registro=proveedor/);
   await page.getByLabel('Correo electrónico').fill('vet@example.com');
   await page.getByLabel('Contraseña').fill('password123');

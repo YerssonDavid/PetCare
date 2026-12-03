@@ -73,7 +73,9 @@ test('follows the system until a manual theme choice and keeps that choice acros
   await page.getByRole('link', { name: 'Ya tengo una cuenta' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('button', { name: 'Activar modo claro' })).toBeVisible();
-  await page.getByRole('link', { name: 'Crear cuenta', exact: true }).click();
+  const registerLink = page.getByRole('link', { name: 'Regístrate', exact: true });
+  if (await registerLink.isVisible()) await registerLink.click();
+  else await page.getByRole('link', { name: 'Crear cuenta', exact: true }).click();
   await expect(page).toHaveURL(/\/registro$/);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
