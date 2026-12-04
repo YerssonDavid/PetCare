@@ -1,9 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../shared/api/http';
 import { deferred, ownerId, tokenPair } from '../../test/tokens';
-import { createAuthSession } from './session';
+import { createAuthSession, SESSION_STORAGE_KEY } from './session';
 
 const credentials = { email: 'owner@example.test', password: 'example-password' };
+afterEach(() => {
+  localStorage.clear();
+  vi.useRealTimers();
+});
 
 describe('in-memory owner authentication', () => {
   it('uses sub for the account and role from the access token, never jti', async () => {
@@ -91,5 +95,61 @@ describe('in-memory owner authentication', () => {
     expect(session.getSnapshot()?.role).toBe('PROVIDER');
     await expect(session.login(credentials)).rejects.toThrow('tokens');
     expect(session.getToken()).toBeNull();
+  });
+});
+
+describe('persistent authentication', () => {
+  it('restores the session after reload and removes it on logout', async () => {
+    const first = createAuthSession(vi.fn().mockResolvedValue(tokenPair()), localStorage);
+    await first.login(credentials);
+    const restored = createAuthSession(vi.fn(), localStorage);
+    expect(restored.getSnapshot()).toMatchObject({ id: ownerId, role: 'USER' });
+    expect(await restored.accessToken()).toBe(first.getToken());
+    restored.clear();
+    expect(localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+    expect(createAuthSession(vi.fn(), localStorage).getSnapshot()).toBeNull();
+    first.syncFromStorage();
+    expect(first.getSnapshot()).toBeNull();
+  });
+
+  it('renews an expired restored token and persists the rotated pair', async () => {
+    vi.useFakeTimers();
+    const first = createAuthSession(vi.fn().mockResolvedValue(tokenPair()), localStorage);
+    await first.login(credentials);
+    vi.advanceTimersByTime(3_600_000);
+    const rotated = tokenPair({ suffix: 'rotated' });
+    const transport = vi.fn().mockResolvedValue(rotated);
+    const restored = createAuthSession(transport, localStorage);
+    expect(restored.getSnapshot()?.id).toBe(ownerId);
+    await expect(restored.accessToken()).resolves.toBe(rotated.token);
+    expect(JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY)!)).toEqual(rotated);
+    expect(createAuthSession(vi.fn(), localStorage).getToken()).toBe(rotated.token);
+  });
+
+  it('does not restore a session closed in another tab during refresh', async () => {
+    const waiting = deferred<unknown>();
+    const first = createAuthSession(
+      vi.fn().mockResolvedValueOnce(tokenPair()).mockReturnValueOnce(waiting.promise),
+      localStorage,
+    );
+    await first.login(credentials);
+    const second = createAuthSession(vi.fn(), localStorage);
+    const pending = first.refresh();
+    second.clear();
+    waiting.resolve(tokenPair({ suffix: 'late' }));
+    await expect(pending).rejects.toThrow('La sesión cambió');
+    expect(first.getSnapshot()).toBeNull();
+    expect(localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+  });
+
+  it('adopts a rotated token from another tab before refreshing', async () => {
+    const first = createAuthSession(vi.fn().mockResolvedValue(tokenPair()), localStorage);
+    await first.login(credentials);
+    const other = createAuthSession(
+      vi.fn().mockResolvedValue(tokenPair({ suffix: 'new' })),
+      localStorage,
+    );
+    await other.refresh();
+    await expect(first.refresh()).resolves.toBe(other.getToken());
   });
 });

@@ -67,12 +67,12 @@ Con una URL absoluta, la API debe permitir el origen del frontend mediante CORS.
 ## Autenticación
 
 - `POST /auth/login` devuelve `token` y `refreshToken`.
-- Ambos tokens se conservan **solo en memoria**: recargar o cerrar la pestaña requiere volver a iniciar sesión. Cada pestaña es independiente.
+- Los tokens se guardan en `localStorage` para restaurar la sesión al recargar o volver a abrir el navegador. El almacenamiento es accesible al código JavaScript del sitio.
 - La cuenta se identifica con `sub`; el rol se lee de `role` del access token. `jti` identifica el token.
 - El access token se envía como Bearer. La renovación envía `{ refreshToken }` a `POST /auth/refresh` y sustituye ambos tokens.
-- Una única renovación coordina las peticiones concurrentes, con un solo reintento. Los refresh tokens consumidos no se reintentan, incluso ante un fallo de red ambiguo.
+- Una única renovación coordina las peticiones concurrentes y utiliza Web Locks para coordinar pestañas compatibles. Los refresh tokens consumidos no se reintentan, incluso ante un fallo de red ambiguo.
 - Salir o perder la autenticación elimina las credenciales y la caché privada. Las respuestas pendientes no pueden restaurar una sesión cerrada.
-- Únicamente se persiste la preferencia de tema, bajo `petcare_theme` en `localStorage`.
+- La preferencia de tema se guarda bajo `petcare_theme`; la sesión se guarda bajo `petcare_session`.
 
 La ruta `/` muestra la landing pública y consulta el catálogo de la API. Los visitantes pueden explorar las publicaciones y sus detalles; para solicitarlas deben iniciar sesión. Los paneles de propietario y proveedor están en `/inicio` y `/proveedor`, respectivamente, y requieren el rol correspondiente. El tema sigue el sistema mientras no exista una elección manual; al pulsar la luna o el sol, se guarda únicamente `dark` o `light`. La barra lateral conserva su estado en memoria al navegar por el panel.
 
