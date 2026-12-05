@@ -9,6 +9,7 @@ import java.util.UUID;
 
 public interface OfferingRepositoryPort {
     void saveOffering(Offering offering);
+    boolean updateDescription(UUID offeringId, UUID providerId, String description);
     boolean existsByProviderIdAndNormalizedName(UUID providerId, String normalizedName);
     Optional<Offering> findById(UUID id);
     List<Offering> findAll();

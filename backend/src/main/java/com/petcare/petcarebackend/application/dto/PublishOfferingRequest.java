@@ -16,7 +16,7 @@ public record PublishOfferingRequest(
         String name,
 
         @NotBlank
-        @Size(max = 500)
+        @Size(max = 2000)
         String description,
 
         @Size(max = 500)

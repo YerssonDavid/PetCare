@@ -31,7 +31,7 @@ public class ProviderJpa {
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
-    @Column(length = 500)
+    @Column(length = 2000)
     private String description;
 
     @Column(nullable = false, length = 16)

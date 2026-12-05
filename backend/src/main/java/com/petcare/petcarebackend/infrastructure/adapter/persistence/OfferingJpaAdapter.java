@@ -42,6 +42,11 @@ public class OfferingJpaAdapter implements OfferingRepositoryPort {
     }
 
     @Override
+    public boolean updateDescription(UUID offeringId, UUID providerId, String description) {
+        return offeringRepository.updateDescription(offeringId, providerId, description) == 1;
+    }
+
+    @Override
     public boolean existsByProviderIdAndNormalizedName(UUID providerId, String normalizedName) {
         return offeringRepository.existsByProviderIdAndNameNormalized(providerId, normalizedName);
     }

@@ -39,7 +39,7 @@ public class OfferingJpa {
     @Column(name = "name_normalized", nullable = false, length = 100)
     private String nameNormalized;
 
-    @Column(nullable = false, length = 500)
+    @Column(nullable = false, length = 2000)
     private String description;
 
     @Column(length = 500)

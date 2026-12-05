@@ -56,6 +56,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/registry/pet", "/service-requests").hasRole("USER")
                         .requestMatchers(HttpMethod.GET, "/pets", "/service-requests/mine").hasRole("USER")
                         .requestMatchers(HttpMethod.POST, "/services", "/services/*/slots").hasRole("PROVIDER")
+                        .requestMatchers(HttpMethod.PATCH, "/services/*").hasRole("PROVIDER")
                         .requestMatchers(HttpMethod.GET, "/service-requests/received", "/service-requests/provided").hasRole("PROVIDER")
                         .requestMatchers(HttpMethod.PATCH, "/service-requests/*/accept", "/service-requests/*/reject").hasRole("PROVIDER")
                         .requestMatchers(HttpMethod.GET, "/services", "/services/*", "/services/*/slots/free", "/service-requests/*/history")
@@ -74,10 +75,10 @@ public class SecurityConfig {
     }
 
     @Bean
-    public CorsConfigurationSource corsConfigurationSource(@Value("${FRONTEND_URL:http://localhost:5173}") String frontendUrl) {
+    public CorsConfigurationSource corsConfigurationSource(@Value("${FRONTEND_URL:https://petcare.up-x.me}") String frontendUrl) {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(List.of(frontendUrl));
-        configuration.setAllowedMethods(List.of("GET", "POST", "PATCH", "OPTIONS"));
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
