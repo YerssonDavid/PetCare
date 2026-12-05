@@ -52,6 +52,7 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/services").permitAll()
                         .requestMatchers(HttpMethod.POST, "/registry/pet", "/service-requests").hasRole("USER")
                         .requestMatchers(HttpMethod.GET, "/pets", "/service-requests/mine").hasRole("USER")
                         .requestMatchers(HttpMethod.POST, "/services", "/services/*/slots").hasRole("PROVIDER")
