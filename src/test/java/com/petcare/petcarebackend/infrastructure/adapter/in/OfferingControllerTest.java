@@ -4,6 +4,8 @@ import com.petcare.petcarebackend.application.dto.OfferingDetailResponse;
 import com.petcare.petcarebackend.application.dto.OfferingResponse;
 import com.petcare.petcarebackend.application.dto.RegisterResponse;
 import com.petcare.petcarebackend.application.dto.TimeSlotResponse;
+import com.petcare.petcarebackend.application.dto.UpdateOfferingDescriptionRequest;
+import com.petcare.petcarebackend.application.exception.NotOfferingOwnerException;
 import com.petcare.petcarebackend.application.exception.OfferingAlreadyExistsException;
 import com.petcare.petcarebackend.application.exception.OfferingNotFoundException;
 import com.petcare.petcarebackend.application.exception.ProviderNotFoundException;
@@ -11,12 +13,15 @@ import com.petcare.petcarebackend.application.exception.RoleNotAllowedException;
 import com.petcare.petcarebackend.application.port.in.query.OfferingDetailQuery;
 import com.petcare.petcarebackend.application.port.in.query.OfferingQuery;
 import com.petcare.petcarebackend.application.port.in.registry.OfferingRegistry;
+import com.petcare.petcarebackend.application.port.in.update.OfferingDescriptionUpdater;
 import com.petcare.petcarebackend.domain.enums.OfferingCategory;
 import com.petcare.petcarebackend.domain.enums.OfferingType;
 import com.petcare.petcarebackend.infrastructure.exception.GlobalException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
@@ -29,15 +34,19 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ExtendWith(MockitoExtension.class)
@@ -54,11 +63,15 @@ class OfferingControllerTest {
     @Mock
     private OfferingDetailQuery offeringDetailQuery;
 
+    @Mock
+    private OfferingDescriptionUpdater offeringDescriptionUpdater;
+
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new OfferingController(offeringRegistry, offeringQuery, offeringDetailQuery))
+        mockMvc = MockMvcBuilders.standaloneSetup(new OfferingController(
+                        offeringRegistry, offeringQuery, offeringDetailQuery, offeringDescriptionUpdater))
                 .setControllerAdvice(new GlobalException())
                 .build();
     }
@@ -182,6 +195,83 @@ class OfferingControllerTest {
     void rejectsMalformedOfferingId() throws Exception {
         mockMvc.perform(get("/services/not-a-uuid"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updatesADescriptionOfExactly2000Characters() throws Exception {
+        UUID id = UUID.randomUUID();
+        String description = "a".repeat(2000);
+
+        mockMvc.perform(patch("/services/{id}", id).principal(PROVIDER_ID::toString)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\":\"%s\"}".formatted(description)))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(offeringDescriptionUpdater).updateDescription(id, PROVIDER_ID,
+                new UpdateOfferingDescriptionRequest(description));
+    }
+
+    private static Stream<String> invalidDescriptionBodies() {
+        return Stream.of(
+                "{}",
+                "{\"description\":null}",
+                "{\"description\":\"\"}",
+                "{\"description\":\"   \"}",
+                "{\"description\":\"%s\"}".formatted("a".repeat(2001))
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidDescriptionBodies")
+    void rejectsInvalidDescriptionUpdates(String body) throws Exception {
+        mockMvc.perform(patch("/services/{id}", UUID.randomUUID()).principal(PROVIDER_ID::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errors.description").exists());
+
+        verify(offeringDescriptionUpdater, never()).updateDescription(any(), any(), any());
+    }
+
+    @Test
+    void rejectsDescriptionUpdateWithNoBody() throws Exception {
+        mockMvc.perform(patch("/services/{id}", UUID.randomUUID()).principal(PROVIDER_ID::toString)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+
+        verify(offeringDescriptionUpdater, never()).updateDescription(any(), any(), any());
+    }
+
+    @Test
+    void returnsNotFoundWhenUpdatingAnUnknownOffering() throws Exception {
+        UUID id = UUID.randomUUID();
+        doThrow(new OfferingNotFoundException(id)).when(offeringDescriptionUpdater)
+                .updateDescription(eq(id), eq(PROVIDER_ID), any());
+
+        mockMvc.perform(patch("/services/{id}", id).principal(PROVIDER_ID::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"description\":\"Nueva descripción\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void returnsForbiddenWhenUpdatingAnotherProvidersOffering() throws Exception {
+        UUID id = UUID.randomUUID();
+        doThrow(new NotOfferingOwnerException()).when(offeringDescriptionUpdater)
+                .updateDescription(eq(id), eq(PROVIDER_ID), any());
+
+        mockMvc.perform(patch("/services/{id}", id).principal(PROVIDER_ID::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"description\":\"Nueva descripción\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsDescriptionUpdateWithMalformedOfferingId() throws Exception {
+        mockMvc.perform(patch("/services/not-a-uuid").principal(PROVIDER_ID::toString)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"description\":\"Nueva descripción\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(offeringDescriptionUpdater, never()).updateDescription(any(), any(), any());
     }
 
     @Test

@@ -18,12 +18,14 @@ import com.petcare.petcarebackend.application.port.in.registry.ProviderRegistry;
 import com.petcare.petcarebackend.application.port.in.registry.ServiceRequestAnswerRegistry;
 import com.petcare.petcarebackend.application.port.in.registry.ServiceRequestRegistry;
 import com.petcare.petcarebackend.application.port.in.registry.TimeSlotRegistry;
+import com.petcare.petcarebackend.application.port.in.update.OfferingDescriptionUpdater;
 import com.petcare.petcarebackend.domain.enums.Role;
 import com.petcare.petcarebackend.infrastructure.exception.SecurityErrorHandler;
 import com.petcare.petcarebackend.infrastructure.services.JwtService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,7 +73,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @MockitoBean(types = {
         LoginUser.class, TokenRefresher.class,
         OwnerRegistry.class, PetRegistry.class, ProviderRegistry.class,
-        OfferingRegistry.class, OfferingQuery.class, OfferingDetailQuery.class,
+        OfferingRegistry.class, OfferingQuery.class, OfferingDetailQuery.class, OfferingDescriptionUpdater.class,
         TimeSlotRegistry.class, TimeSlotQuery.class,
         ServiceRequestRegistry.class, ServiceRequestAnswerRegistry.class,
         ReceivedServiceRequestQuery.class, ProvidedServiceRequestQuery.class,
@@ -104,6 +106,9 @@ class SecurityRulesTest {
     private OfferingRegistry offeringRegistry;
 
     @Autowired
+    private OfferingDescriptionUpdater offeringDescriptionUpdater;
+
+    @Autowired
     private ServiceRequestRegistry serviceRequestRegistry;
 
     @Autowired
@@ -116,6 +121,7 @@ class SecurityRulesTest {
                 arguments(HttpMethod.POST, "/service-requests", OWNER_ONLY),
                 arguments(HttpMethod.GET, "/service-requests/mine", OWNER_ONLY),
                 arguments(HttpMethod.POST, "/services", PROVIDER_ONLY),
+                arguments(HttpMethod.PATCH, "/services/" + ID, PROVIDER_ONLY),
                 arguments(HttpMethod.POST, "/services/" + ID + "/slots", PROVIDER_ONLY),
                 arguments(HttpMethod.GET, "/service-requests/received", PROVIDER_ONLY),
                 arguments(HttpMethod.GET, "/service-requests/provided", PROVIDER_ONLY),
@@ -314,6 +320,40 @@ class SecurityRulesTest {
                 .andExpect(status().isCreated());
 
         verify(offeringRegistry).publishOffering(eq(providerId), any());
+    }
+
+    @Test
+    void updatingADescriptionUsesTheProviderOfTheToken() throws Exception {
+        UUID providerId = UUID.randomUUID();
+
+        mockMvc.perform(patch("/services/{id}", ID).contentType(MediaType.APPLICATION_JSON)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(tokenOf(providerId, Role.PROVIDER)))
+                        .content("""
+                                {"providerId":"%s","description":"Nueva descripción","price":0,"name":"Otro nombre"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isNoContent());
+
+        verify(offeringDescriptionUpdater).updateDescription(eq(ID), eq(providerId), any());
+    }
+
+    @Test
+    void updatingADescriptionRequiresAuthentication() throws Exception {
+        mockMvc.perform(patch("/services/{id}", ID).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"description\":\"Nueva descripción\"}"))
+                .andExpect(status().isUnauthorized());
+
+        verify(offeringDescriptionUpdater, never()).updateDescription(any(), any(), any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"USER", "ADMIN"})
+    void updatingADescriptionRequiresProviderRole(Role role) throws Exception {
+        mockMvc.perform(patch("/services/{id}", ID).contentType(MediaType.APPLICATION_JSON)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(tokenOf(UUID.randomUUID(), role)))
+                        .content("{\"description\":\"Nueva descripción\"}"))
+                .andExpect(status().isForbidden());
+
+        verify(offeringDescriptionUpdater, never()).updateDescription(any(), any(), any());
     }
 
     @Test

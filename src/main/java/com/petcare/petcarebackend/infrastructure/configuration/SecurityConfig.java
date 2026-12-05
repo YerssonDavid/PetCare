@@ -56,6 +56,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/registry/pet", "/service-requests").hasRole("USER")
                         .requestMatchers(HttpMethod.GET, "/pets", "/service-requests/mine").hasRole("USER")
                         .requestMatchers(HttpMethod.POST, "/services", "/services/*/slots").hasRole("PROVIDER")
+                        .requestMatchers(HttpMethod.PATCH, "/services/*").hasRole("PROVIDER")
                         .requestMatchers(HttpMethod.GET, "/service-requests/received", "/service-requests/provided").hasRole("PROVIDER")
                         .requestMatchers(HttpMethod.PATCH, "/service-requests/*/accept", "/service-requests/*/reject").hasRole("PROVIDER")
                         .requestMatchers(HttpMethod.GET, "/services", "/services/*", "/services/*/slots/free", "/service-requests/*/history")

@@ -8,6 +8,7 @@ import com.petcare.petcarebackend.application.port.in.registry.OfferingRegistry;
 import com.petcare.petcarebackend.application.port.in.registry.OwnerRegistry;
 import com.petcare.petcarebackend.application.port.in.registry.PetRegistry;
 import com.petcare.petcarebackend.application.port.in.registry.ProviderRegistry;
+import com.petcare.petcarebackend.application.port.in.update.OfferingDescriptionUpdater;
 import com.petcare.petcarebackend.infrastructure.adapter.in.LoginController;
 import com.petcare.petcarebackend.infrastructure.adapter.in.OfferingController;
 import com.petcare.petcarebackend.infrastructure.adapter.in.RegistryController;
@@ -47,6 +48,8 @@ class SpanishErrorMessagesTest {
     @Mock
     private OfferingDetailQuery offeringDetailQuery;
     @Mock
+    private OfferingDescriptionUpdater offeringDescriptionUpdater;
+    @Mock
     private OwnerRegistry ownerRegistry;
     @Mock
     private PetRegistry petRegistry;
@@ -59,7 +62,7 @@ class SpanishErrorMessagesTest {
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(
                         new LoginController(loginUser, tokenRefresher),
-                        new OfferingController(offeringRegistry, offeringQuery, offeringDetailQuery),
+                        new OfferingController(offeringRegistry, offeringQuery, offeringDetailQuery, offeringDescriptionUpdater),
                         new RegistryController(ownerRegistry, petRegistry, providerRegistry))
                 .setControllerAdvice(new GlobalException())
                 .build();

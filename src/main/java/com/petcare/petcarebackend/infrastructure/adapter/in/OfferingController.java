@@ -4,9 +4,11 @@ import com.petcare.petcarebackend.application.dto.OfferingDetailResponse;
 import com.petcare.petcarebackend.application.dto.OfferingResponse;
 import com.petcare.petcarebackend.application.dto.PublishOfferingRequest;
 import com.petcare.petcarebackend.application.dto.RegisterResponse;
+import com.petcare.petcarebackend.application.dto.UpdateOfferingDescriptionRequest;
 import com.petcare.petcarebackend.application.port.in.query.OfferingDetailQuery;
 import com.petcare.petcarebackend.application.port.in.query.OfferingQuery;
 import com.petcare.petcarebackend.application.port.in.registry.OfferingRegistry;
+import com.petcare.petcarebackend.application.port.in.update.OfferingDescriptionUpdater;
 import com.petcare.petcarebackend.domain.enums.OfferingCategory;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -21,6 +23,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -40,6 +43,7 @@ public class OfferingController {
     private final OfferingRegistry offeringRegistry;
     private final OfferingQuery offeringQuery;
     private final OfferingDetailQuery offeringDetailQuery;
+    private final OfferingDescriptionUpdater offeringDescriptionUpdater;
 
     @PostMapping
     @Operation(
@@ -63,6 +67,29 @@ public class OfferingController {
     public ResponseEntity<RegisterResponse> publishOffering(@Valid @RequestBody PublishOfferingRequest request, Principal principal) {
         RegisterResponse response = offeringRegistry.publishOffering(CurrentAccount.idOf(principal), request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PatchMapping("/{id}")
+    @Operation(
+            summary = "Actualizar descripción",
+            description = "Actualiza únicamente la descripción de un servicio o producto, hasta 2000 caracteres; requiere el rol PROVIDER y ser su propietario."
+    )
+    @ApiResponse(responseCode = "204", description = "Descripción actualizada", content = @Content)
+    @ApiResponse(responseCode = "400", description = "Descripción o identificador inválidos",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401", description = "Token ausente, inválido o expirado",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "403", description = "La cuenta no tiene el rol PROVIDER o el servicio pertenece a otro proveedor",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "Servicio o producto inexistente",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "500", description = "Error interno",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    public ResponseEntity<Void> updateDescription(@PathVariable UUID id,
+                                                  @Valid @RequestBody UpdateOfferingDescriptionRequest request,
+                                                  Principal principal) {
+        offeringDescriptionUpdater.updateDescription(id, CurrentAccount.idOf(principal), request);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping
