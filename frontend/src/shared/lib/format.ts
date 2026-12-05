@@ -8,8 +8,15 @@ export const money = (value: number) =>
   new Intl.NumberFormat('es-CO', {
     style: 'currency',
     currency: 'COP',
-    maximumFractionDigits: 0,
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    maximumFractionDigits: 2,
   }).format(value);
+export const parseMoney = (value: string): number | null => {
+  const trimmed = value.trim();
+  if (!/^(?:\$\s*)?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(trimmed)) return null;
+  const amount = Number(trimmed.replace(/[$.\s]/g, '').replace(',', '.'));
+  return Number.isFinite(amount) ? amount : null;
+};
 // A slot is a Bogotá wall-clock date and time, not UTC or the browser's local time.
 export const slotDate = (date: string) => dateFormat.format(new Date(`${date}T12:00:00-05:00`));
 export const time = (value: string) => value.slice(0, 5);

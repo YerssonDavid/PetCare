@@ -378,6 +378,10 @@ describe('application journeys', () => {
       vi.fn(async (url: string, options: RequestInit) => {
         if (url.endsWith('/auth/login')) return json(tokenPair({ role: 'PROVIDER' }));
         if (url.endsWith('/services') && options.method === 'POST') {
+          expect(JSON.parse(String(options.body))).toMatchObject({
+            description: 'a'.repeat(2000),
+            price: 10000.5,
+          });
           published = true;
           return json({ id: offeringId }, 201);
         }
@@ -426,9 +430,13 @@ describe('application journeys', () => {
       target: { value: 'Consulta' },
     });
     fireEvent.change(screen.getByLabelText('Descripción', { exact: true }), {
-      target: { value: 'Consulta general' },
+      target: { value: 'a'.repeat(2000) },
     });
-    fireEvent.change(screen.getByLabelText('Precio'), { target: { value: '10000' } });
+    expect(screen.getByText('2000 / 2000 caracteres')).toBeInTheDocument();
+    const priceInput = screen.getByLabelText('Precio (COP)');
+    fireEvent.change(priceInput, { target: { value: '$10.000,50' } });
+    fireEvent.blur(priceInput);
+    expect(priceInput).toHaveDisplayValue(/^\$\s*10\.000,50$/);
     fireEvent.click(screen.getByRole('button', { name: 'Publicar' }));
     expect(await screen.findByText('Publicación creada correctamente.')).toBeInTheDocument();
     fireEvent.change(await screen.findByLabelText('Fecha', { exact: true }), {
