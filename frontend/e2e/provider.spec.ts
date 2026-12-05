@@ -32,6 +32,7 @@ const received = {
 test('provider can register, publish, create a slot and respond to a request', async ({ page }) => {
   let published = false;
   let accepted = false;
+  let currentDescription = offering.description;
   await page.route('**://*/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api', '');
     const method = route.request().method();
@@ -55,7 +56,8 @@ test('provider can register, publish, create a slot and respond to a request', a
       return reply({ token: `e30.${claims}.signature`, refreshToken: 'refresh' });
     }
     expect(route.request().headers().authorization).toMatch(/^Bearer /);
-    if (path === '/services' && method === 'GET') return reply(published ? [offering] : []);
+    if (path === '/services' && method === 'GET')
+      return reply(published ? [{ ...offering, description: currentDescription }] : []);
     if (path === '/services' && method === 'POST') {
       expect(route.request().postDataJSON()).toMatchObject({
         name: 'Consulta',
@@ -65,6 +67,11 @@ test('provider can register, publish, create a slot and respond to a request', a
       });
       published = true;
       return reply({ id: offeringId }, 201);
+    }
+    if (path === `/services/${offeringId}` && method === 'PATCH') {
+      expect(route.request().postDataJSON()).toEqual({ description: 'b'.repeat(2000) });
+      currentDescription = 'b'.repeat(2000);
+      return route.fulfill({ status: 204 });
     }
     if (path === `/services/${offeringId}/slots`) {
       expect(route.request().postDataJSON()).toEqual({
@@ -144,6 +151,21 @@ test('provider can register, publish, create a slot and respond to a request', a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
+  await page.getByRole('button', { name: 'Editar publicación' }).click();
+  const editDescription = page.getByLabel('Descripción de la publicación');
+  await expect(editDescription).toHaveValue(offering.description);
+  await editDescription.fill('Cambio cancelado');
+  await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  expect(currentDescription).toBe(offering.description);
+  await page.getByRole('button', { name: 'Editar publicación' }).click();
+  await expect(editDescription).toHaveValue(offering.description);
+  await editDescription.fill('b'.repeat(2000));
+  await editDescription.press('End');
+  await editDescription.press('x');
+  await expect(editDescription).toHaveValue('b'.repeat(2000));
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.getByText('Descripción actualizada correctamente.')).toBeVisible();
+  await expect(page.locator('article').getByText('b'.repeat(2000), { exact: true })).toBeVisible();
   await page.getByLabel('Fecha', { exact: true }).fill('2099-12-20');
   await page.getByLabel('Hora de inicio').fill('10:00');
   await page.getByLabel('Hora de finalización').fill('11:00');

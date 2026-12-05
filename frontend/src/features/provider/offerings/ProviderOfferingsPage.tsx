@@ -21,8 +21,8 @@ import {
 } from '../../../shared/ui/components';
 import ui from '../../../shared/ui/ui.module.css';
 import styles from './ProviderOfferingsPage.module.css';
-
-const descriptionLimit = 2000;
+import { OfferingDescriptionEditor } from './OfferingDescriptionEditor';
+import { descriptionLimit } from './validation';
 
 function SlotForm({ offeringId }: { offeringId: string }) {
   const [success, setSuccess] = useState(false);
@@ -190,9 +190,7 @@ export function ProviderOfferingsPage() {
             <p>
               {money(offering.price)} · {offering.type === 'SERVICIO' ? 'Servicio' : 'Producto'}
             </p>
-            <Button type="button" variant="secondary" disabled>
-              Editar publicación
-            </Button>
+            <OfferingDescriptionEditor offering={offering} />
             <SlotForm offeringId={offering.id} />
           </article>
         ))}
