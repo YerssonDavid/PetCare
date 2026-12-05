@@ -8,8 +8,8 @@ const offering = {
   id: offeringId,
   providerId,
   name: 'Consulta',
-  description: 'Consulta general',
-  price: 10000,
+  description: 'a'.repeat(2000),
+  price: 10000.5,
   category: 'VETERINARIA',
   type: 'SERVICIO',
 };
@@ -32,7 +32,7 @@ const received = {
 test('provider can register, publish, create a slot and respond to a request', async ({ page }) => {
   let published = false;
   let accepted = false;
-  await page.route('**/api/**', async (route) => {
+  await page.route('**://*/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api', '');
     const method = route.request().method();
     const reply = (body: unknown, status = 200) => route.fulfill({ status, json: body });
@@ -59,7 +59,8 @@ test('provider can register, publish, create a slot and respond to a request', a
     if (path === '/services' && method === 'POST') {
       expect(route.request().postDataJSON()).toMatchObject({
         name: 'Consulta',
-        price: 10000,
+        description: offering.description,
+        price: 10000.5,
         type: 'SERVICIO',
       });
       published = true;
@@ -100,21 +101,49 @@ test('provider can register, publish, create a slot and respond to a request', a
   await page.getByLabel('Tipo de proveedor').selectOption('CLINICA');
   await page.getByLabel('Correo electrónico').fill('vet@example.com');
   await page.getByLabel('Teléfono').fill('3001234567');
-  await page.getByLabel('Contraseña').fill('password123');
+  await page.getByLabel('Contraseña', { exact: true }).fill('password123');
   await page.getByLabel('Ciudad').fill('Bogotá');
   await page.getByLabel('Años de experiencia').fill('4');
   await page.getByRole('button', { name: 'Registrarse', exact: true }).click();
   await expect(page).toHaveURL(/\/login\?registro=proveedor/);
   await page.getByLabel('Correo electrónico').fill('vet@example.com');
-  await page.getByLabel('Contraseña').fill('password123');
+  await page.getByLabel('Contraseña', { exact: true }).fill('password123');
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
   await expect(page).toHaveURL(/\/proveedor$/);
   await page.getByRole('link', { name: 'Mis publicaciones y horarios' }).click();
   await page.getByLabel('Nombre', { exact: true }).fill('Consulta');
-  await page.getByLabel('Descripción', { exact: true }).fill('Consulta general');
-  await page.getByLabel('Precio').fill('10000');
+  const descriptionInput = page.getByLabel('Descripción', { exact: true });
+  await descriptionInput.fill(offering.description);
+  await descriptionInput.press('End');
+  await descriptionInput.press('x');
+  await expect(descriptionInput).toHaveValue(offering.description);
+  await expect(page.getByText('2000 / 2000 caracteres')).toBeVisible();
+  const priceInput = page.getByLabel('Precio (COP)');
+  for (const invalidPrice of ['-1', 'abc', '10.00', '10,123']) {
+    await priceInput.fill(invalidPrice);
+    await page.getByRole('button', { name: 'Publicar', exact: true }).click();
+    expect(published).toBe(false);
+    expect(await priceInput.evaluate((input: HTMLInputElement) => input.validity.valid)).toBe(
+      false,
+    );
+  }
+  await priceInput.fill('10000');
+  await priceInput.blur();
+  await expect(priceInput).toHaveValue(/^\$\s*10\.000$/);
+  await priceInput.focus();
+  await expect(priceInput).toHaveValue('10000');
+  await priceInput.fill('$10.000,50');
+  await priceInput.blur();
+  await expect(priceInput).toHaveValue(/^\$\s*10\.000,50$/);
+  await priceInput.focus();
+  await expect(priceInput).toHaveValue('10000,50');
+  await priceInput.blur();
   await page.getByRole('button', { name: 'Publicar', exact: true }).click();
   await expect(page.getByText('Publicación creada correctamente.')).toBeVisible();
+  await expect(page.getByText(/\$\s*10\.000,50 · Servicio/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
   await page.getByLabel('Fecha', { exact: true }).fill('2099-12-20');
   await page.getByLabel('Hora de inicio').fill('10:00');
   await page.getByLabel('Hora de finalización').fill('11:00');

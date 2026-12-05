@@ -10,7 +10,7 @@ import {
   offeringSchema,
   registerResponseSchema,
 } from '../../../shared/api/schemas';
-import { money } from '../../../shared/lib/format';
+import { money, parseMoney } from '../../../shared/lib/format';
 import {
   Button,
   Field,
@@ -20,6 +20,9 @@ import {
   QueryError,
 } from '../../../shared/ui/components';
 import ui from '../../../shared/ui/ui.module.css';
+import styles from './ProviderOfferingsPage.module.css';
+
+const descriptionLimit = 2000;
 
 function SlotForm({ offeringId }: { offeringId: string }) {
   const [success, setSuccess] = useState(false);
@@ -65,6 +68,8 @@ export function ProviderOfferingsPage() {
   const session = useSession();
   const client = useQueryClient();
   const [success, setSuccess] = useState(false);
+  const [description, setDescription] = useState('');
+  const [price, setPrice] = useState('');
   const query = useQuery({
     queryKey: ['provider', session?.id, 'offerings'],
     queryFn: ({ signal }) => api('/services', z.array(offeringSchema), { signal }),
@@ -80,14 +85,17 @@ export function ProviderOfferingsPage() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSuccess(false);
+    if (!event.currentTarget.reportValidity()) return;
     const form = new FormData(event.currentTarget);
     const category = categories.find((item) => item === form.get('category'));
-    if (!category) return;
+    const amount = parseMoney(String(form.get('price')));
+    const descriptionValue = String(form.get('description'));
+    if (!category || amount === null || descriptionValue.length > descriptionLimit) return;
     mutation.mutate({
       name: String(form.get('name')).trim(),
-      description: String(form.get('description')).trim(),
+      description: descriptionValue.trim(),
       conditions: String(form.get('conditions')).trim(),
-      price: Number(form.get('price')),
+      price: amount,
       category,
       type: form.get('type') === 'PRODUCTO' ? 'PRODUCTO' : 'SERVICIO',
     });
@@ -109,13 +117,48 @@ export function ProviderOfferingsPage() {
             <input id="offering-name" name="name" maxLength={100} required />
           </Field>
           <Field id="offering-description" label="Descripción">
-            <textarea id="offering-description" name="description" maxLength={500} required />
+            <textarea
+              id="offering-description"
+              name="description"
+              maxLength={descriptionLimit}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              aria-describedby="offering-description-count"
+              required
+            />
+            <small id="offering-description-count" className={ui.muted}>
+              {description.length} / {descriptionLimit} caracteres
+            </small>
           </Field>
           <Field id="offering-conditions" label="Condiciones (opcional)">
             <textarea id="offering-conditions" name="conditions" maxLength={500} />
           </Field>
-          <Field id="offering-price" label="Precio">
-            <input id="offering-price" name="price" type="number" min="0" step="0.01" required />
+          <Field id="offering-price" label="Precio (COP)">
+            <input
+              id="offering-price"
+              name="price"
+              type="text"
+              inputMode="decimal"
+              placeholder="$50.000"
+              value={price}
+              onChange={(event) => {
+                const value = event.target.value;
+                event.target.setCustomValidity(
+                  value && parseMoney(value) === null
+                    ? 'Ingresa un precio válido en COP, por ejemplo 50.000 o 50.000,50.'
+                    : '',
+                );
+                setPrice(value);
+              }}
+              onFocus={() => {
+                if (parseMoney(price) !== null) setPrice(price.replace(/[$.\s]/g, ''));
+              }}
+              onBlur={() => {
+                const amount = parseMoney(price);
+                if (amount !== null) setPrice(money(amount));
+              }}
+              required
+            />
           </Field>
           <Field id="offering-category" label="Categoría">
             <select id="offering-category" name="category">
@@ -143,7 +186,7 @@ export function ProviderOfferingsPage() {
         {offerings?.map((offering) => (
           <article className={ui.card} key={offering.id}>
             <h3>{offering.name}</h3>
-            <p>{offering.description}</p>
+            <p className={styles.description}>{offering.description}</p>
             <p>
               {money(offering.price)} · {offering.type === 'SERVICIO' ? 'Servicio' : 'Producto'}
             </p>
