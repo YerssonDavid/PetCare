@@ -131,16 +131,23 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 .card h3,
 .card p {
   margin: 0;
 }
 .card p {
-  flex: 1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 .card strong {
   color: var(--primary);
+  margin-top: auto;
 }
 .card a {
   width: 100%;
